@@ -5,63 +5,97 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gains Log</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#faf7f2; --card:#ffffff; --text:#2b2320; --muted:#8a7f78;
-  --accent:#e8734a; --accent2:#3fa796; --line:#eee2d8; --yellow:#e8b93f; --purple:#8b5fbf;
+  --bg:#11181A; --surface:#1B2426; --raise:#212C2E; --edge:#2E3B3D;
+  --ink:#EFF5F2; --dim:#8CA09B;
+  --volt:#C8FF4D; --volt-ink:#0C1400; --ember:#FF5A34;
+  --purple:#8B5FBF; --yellow:#E8B93F;
   box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
-  --bg:#1c1815; --card:#26201c; --text:#f2e9e2; --muted:#a99a90; --line:#3a322c;
-}}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-  max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
-h1,h2,h3{margin:0 0 8px}
-.screen{flex:1;overflow-y:auto;padding:16px 16px 90px}
+body{background:var(--bg);color:var(--ink);font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+  max-width:900px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+.logLayout{display:flex;flex-direction:column;gap:12px}
+.summaryCard h3{color:var(--volt);font-size:16px}
+.summaryRow{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--edge)}
+.summaryRow:last-child{border-bottom:none}
+.summaryCatLabel{margin:14px 0 4px;font-size:11px;color:var(--dim)}
+.summaryCatLabel:first-child{margin-top:0}
+@media (min-width:800px){
+  .logLayout{flex-direction:row;align-items:flex-start}
+  .logLayout>.card{flex:1;margin-bottom:0}
+  .summaryCard{flex:0 0 280px;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto}
+}
+.histLayout{display:flex;flex-direction:column;gap:12px}
+@media (min-width:800px){
+  .histLayout{flex-direction:row;align-items:flex-start}
+  .histLayout>.card{flex:1;margin-bottom:0}
+  .calCard{flex:0 0 280px;position:sticky;top:16px}
+}
+.calHeader{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.calHeader b{font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:0.03em}
+.calNavBtn{background:var(--raise);border:1px solid var(--edge);color:var(--ink);border-radius:6px;
+  width:30px;height:30px;font-size:15px;cursor:pointer}
+.calGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.calDow{font-size:10px;color:var(--dim);padding-bottom:2px}
+.calCell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:6px;
+  font-size:12px;color:var(--dim)}
+.calCell.attended{background:var(--volt);color:var(--volt-ink);font-weight:700}
+.calCell.today{border:1.5px solid var(--ink)}
+.calCell.blank{visibility:hidden}
+.calCount{margin-top:10px;font-size:12px;color:var(--dim)}
+h1,h2,h3{margin:0 0 10px;font-family:'Bebas Neue',Impact,sans-serif;letter-spacing:0.02em;font-weight:400;line-height:1}
+h1{font-size:30px}
+h2{font-size:22px;color:var(--volt)}
+.screen{flex:1;overflow-y:auto;padding:18px 16px 96px}
 .hidden{display:none !important}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
-.btn{background:var(--accent);color:#fff;border:none;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:600;
-  width:100%;cursor:pointer}
-.btn.secondary{background:transparent;color:var(--accent);border:1.5px solid var(--accent)}
-.btn.small{width:auto;padding:8px 12px;font-size:13px}
-.btn.ghost{background:transparent;color:var(--muted);border:none;text-decoration:underline}
-input,select,textarea{width:100%;padding:11px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);
-  color:var(--text);font-size:15px;margin-bottom:10px;font-family:inherit}
-label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+.card{background:var(--surface);border:1px solid var(--edge);border-radius:10px;padding:16px;margin-bottom:12px}
+.btn{background:var(--volt);color:var(--volt-ink);border:none;border-radius:8px;padding:13px 16px;font-size:15px;font-weight:700;
+  width:100%;cursor:pointer;letter-spacing:0.01em}
+.btn.secondary{background:transparent;color:var(--ink);border:2px solid var(--edge)}
+.btn.small{width:auto;padding:9px 14px;font-size:13px}
+.btn.ghost{background:transparent;color:var(--dim);border:none;text-decoration:underline;width:auto}
+input,select,textarea{width:100%;padding:11px;border-radius:8px;border:1.5px solid var(--edge);background:var(--raise);
+  color:var(--ink);font-size:15px;margin-bottom:10px;font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--volt);outline-offset:1px}
+label{font-size:12.5px;color:var(--dim);display:block;margin-bottom:4px}
 .row{display:flex;gap:10px}
 .row>*{flex:1}
-.pill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--line);color:var(--text)}
+.pill{display:inline-block;padding:3px 10px;border-radius:5px;font-size:11px;font-weight:700;background:var(--edge);color:var(--ink);text-transform:uppercase;letter-spacing:0.04em}
 .pill.purple{background:var(--purple);color:#fff}
-.pill.yellow{background:var(--yellow);color:#2b2320}
-.star{cursor:pointer;font-size:18px;color:var(--muted)}
+.pill.yellow{background:var(--yellow);color:#1a1500}
+.star{cursor:pointer;font-size:20px;color:var(--dim)}
 .star.active{color:var(--yellow)}
 .topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top,0px));
-  border-bottom:1px solid var(--line);background:var(--card)}
-.topbar h1{font-size:18px}
-.tabbar{position:fixed;bottom:0;left:0;right:0;max-width:480px;margin:0 auto;background:var(--card);
-  border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabbar button{flex:1;background:none;border:none;padding:12px 4px;font-size:11px;color:var(--muted);cursor:pointer}
-.tabbar button.active{color:var(--accent);font-weight:700}
-.tabicon{font-size:20px;display:block}
-.entry{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  border-bottom:2px solid var(--volt);background:var(--surface)}
+.topbar h1{font-size:22px;margin:0}
+.tabbar{position:fixed;bottom:0;left:0;right:0;max-width:900px;margin:0 auto;background:var(--surface);
+  border-top:1px solid var(--edge);display:flex;padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabbar button{flex:1;background:none;border:none;border-top:3px solid transparent;padding:11px 4px 9px;font-size:11px;color:var(--dim);cursor:pointer;font-weight:600}
+.tabbar button.active{color:var(--volt);border-top-color:var(--volt)}
+.tabicon{font-size:19px;display:block;margin-bottom:2px}
+.entry{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--edge)}
 .entry:last-child{border-bottom:none}
-.entry .meta{font-size:12px;color:var(--muted)}
-.muted{color:var(--muted);font-size:13px}
+.entry .meta{font-size:12px;color:var(--dim)}
+.statnum{font-family:'Bebas Neue',sans-serif;font-size:26px;color:var(--volt);line-height:1}
+.muted{color:var(--dim);font-size:13px}
 .center{text-align:center}
-.logo{font-size:44px;margin-bottom:6px}
-.banner{background:#fff3e0;color:#8a5a00;border-radius:10px;padding:8px 12px;font-size:12px;margin-bottom:12px}
-@media (prefers-color-scheme: dark){.banner{background:#3a2f14;color:#f0c976}}
+.logo{font-size:40px;margin-bottom:2px}
+.banner{background:#2A1F10;color:var(--yellow);border-radius:8px;padding:8px 12px;font-size:12px;margin-bottom:12px;border:1px solid var(--yellow)}
 canvas{max-width:100%}
+[data-del]{color:var(--ember) !important}
 </style>
 </head>
 <body>
 
 <!-- LOGIN -->
 <div id="loginScreen" class="screen center" style="display:flex;flex-direction:column;justify-content:center;min-height:100vh">
-  <div class="logo">🏋️</div>
-  <h1>Gains Log</h1>
+  <h1 style="font-size:44px;color:var(--volt)">GAINS LOG</h1>
   <p class="muted">Pick your profile to continue</p>
   <div class="card" style="text-align:left">
     <label>Who's logging in?</label>
@@ -98,6 +132,7 @@ canvas{max-width:100%}
   <!-- LOG TAB -->
   <div id="tab-log" class="screen">
     <h2>Log a set</h2>
+    <div class="logLayout">
     <div class="card">
       <label>Category</label>
       <select id="catSelect"></select>
@@ -118,6 +153,11 @@ canvas{max-width:100%}
       <button class="btn" id="saveEntryBtn">Save entry</button>
       <p id="saveMsg" class="muted center"></p>
     </div>
+    <div class="card summaryCard">
+      <h3>Current Lifts</h3>
+      <div id="summaryPanel"></div>
+    </div>
+    </div>
   </div>
 
   <!-- FAVORITES TAB -->
@@ -130,12 +170,25 @@ canvas{max-width:100%}
   <!-- HISTORY TAB -->
   <div id="tab-hist" class="screen hidden">
     <h2>📈 History</h2>
-    <div class="card">
-      <label>Filter by machine</label>
-      <select id="histMachineSelect"></select>
-      <canvas id="chart" height="180"></canvas>
+    <div class="histLayout">
+      <div class="card calCard">
+        <div class="calHeader">
+          <button class="calNavBtn" id="calPrev">‹</button>
+          <b id="calLabel"></b>
+          <button class="calNavBtn" id="calNext">›</button>
+        </div>
+        <div class="calGrid" id="calGrid"></div>
+        <div class="calCount" id="calCount"></div>
+      </div>
+      <div>
+        <div class="card">
+          <label>Filter by machine</label>
+          <select id="histMachineSelect"></select>
+          <canvas id="chart" height="180"></canvas>
+        </div>
+        <div id="histList"></div>
+      </div>
     </div>
-    <div id="histList"></div>
   </div>
 
   <div class="tabbar">
@@ -170,15 +223,23 @@ try{
 }catch(e){ fsdb = null; }
 
 const CATEGORIES = {
-  "Legs": ["Leg Press","Leg Extension","Leg Curl","Calf Raise","Hip Abductor","Hip Adductor","Smith Squat"],
-  "Arms": ["Bicep Curl","Tricep Pushdown","Preacher Curl","Cable Curl"],
-  "Shoulders": ["Shoulder Press","Lateral Raise","Rear Delt Fly"],
-  "Back": ["Lat Pulldown","Seated Row","Assisted Pull-up"],
-  "Chest": ["Chest Press","Pec Fly","Incline Press"],
-  "Core": ["Ab Crunch Machine","Rotary Torso"],
-  "Purple Machines": [],
-  "Yellow Machines": [],
-  "Cardio": ["Treadmill","Elliptical","Stationary Bike","Rowing Machine","StairMaster"]
+  "Legs": ["Leg Press","Leg Extension","Seated Leg Curl","Lying Leg Curl","Standing Calf Raise","Seated Calf Raise",
+    "Hip Abductor","Hip Adductor","Smith Machine Squat","Hack Squat","Belt Squat","Glute Ham Raise"],
+  "Glutes": ["Hip Thrust Machine","Glute Kickback Machine","Cable Pull-Through","Glute Bridge Machine"],
+  "Arms": ["Bicep Curl Machine","Preacher Curl Machine","Cable Curl","Tricep Pushdown","Tricep Extension Machine",
+    "Dip Machine","Assisted Dip Machine"],
+  "Shoulders": ["Shoulder Press Machine","Lateral Raise Machine","Rear Delt Fly Machine","Cable Lateral Raise",
+    "Smith Machine Overhead Press"],
+  "Back": ["Lat Pulldown","Seated Row Machine","Assisted Pull-up Machine","T-Bar Row","Low Row Machine",
+    "Back Extension (Hyperextension)","Pullover Machine"],
+  "Chest": ["Chest Press Machine","Pec Deck (Pec Fly)","Incline Chest Press Machine","Decline Chest Press Machine",
+    "Cable Crossover","Smith Machine Bench Press"],
+  "Core": ["Ab Crunch Machine","Rotary Torso Machine","Captain's Chair","Cable Woodchopper","Roman Chair"],
+  "Cardio": ["Treadmill","Elliptical","Stationary Bike","Recumbent Bike","Rowing Machine","StairMaster",
+    "Ski Erg","Assault Bike","Jacob's Ladder"],
+  "Free Weights": ["Barbell","Dumbbells","EZ Curl Bar","Trap Bar","Kettlebell"],
+  "Functional & Other": ["Cable Machine (General)","Smith Machine (General)","Landmine","Battle Ropes",
+    "TRX / Suspension Trainer","Sled Push/Pull"]
 };
 
 let profile = null; // {name, pin, unit, favorites:[], customMachines:{cat:[names]}}
@@ -281,6 +342,28 @@ function prefillLast(){
   document.getElementById('notesInput').value = last? last.notes : '';
 }
 
+function renderSummary(){
+  const wrap = document.getElementById('summaryPanel');
+  const mine = entries.filter(e=>e.user===profile.name);
+  const latest = {};
+  mine.forEach(e=>{
+    const key = e.category+'||'+e.machine;
+    if(!latest[key] || new Date(e.date) > new Date(latest[key].date)) latest[key] = e;
+  });
+  const byCat = {};
+  Object.values(latest).forEach(e=>{ (byCat[e.category]=byCat[e.category]||[]).push(e); });
+  let html = '';
+  Object.keys(CATEGORIES).forEach(cat=>{
+    if(!byCat[cat]) return;
+    html += `<div class="summaryCatLabel">${cat}</div>`;
+    byCat[cat].sort((a,b)=>a.machine.localeCompare(b.machine)).forEach(e=>{
+      html += `<div class="summaryRow"><span style="font-size:13px">${e.machine}</span>
+        <span class="statnum" style="font-size:17px">${e.weight}<span style="font-size:10px;color:var(--dim)"> ${e.unit}</span></span></div>`;
+    });
+  });
+  wrap.innerHTML = html || '<p class="muted">Log a set and it\'ll show up here.</p>';
+}
+
 function renderFavorites(){
   const wrap = document.getElementById('favList');
   const favs = (profile.favorites||[]);
@@ -314,7 +397,46 @@ function populateHistMachineSelect(){
 }
 let editingId = null;
 
+let calYear = new Date().getFullYear(), calMonth = new Date().getMonth();
+function attendedDateSet(){
+  const s = new Set();
+  entries.filter(e=>e.user===profile.name).forEach(e=>{
+    const d = new Date(e.date);
+    s.add(d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate());
+  });
+  return s;
+}
+function renderCalendar(){
+  const attended = attendedDateSet();
+  const first = new Date(calYear, calMonth, 1);
+  const daysInMonth = new Date(calYear, calMonth+1, 0).getDate();
+  const startDow = first.getDay();
+  const today = new Date();
+  document.getElementById('calLabel').textContent =
+    first.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  let html = ['S','M','T','W','T','F','S'].map(d=>`<div class="calDow">${d}</div>`).join('');
+  for(let i=0;i<startDow;i++) html += `<div class="calCell blank"></div>`;
+  let count = 0;
+  for(let day=1; day<=daysInMonth; day++){
+    const key = calYear+'-'+calMonth+'-'+day;
+    const isAttended = attended.has(key);
+    if(isAttended) count++;
+    const isToday = today.getFullYear()===calYear && today.getMonth()===calMonth && today.getDate()===day;
+    html += `<div class="calCell${isAttended?' attended':''}${isToday?' today':''}">${day}</div>`;
+  }
+  document.getElementById('calGrid').innerHTML = html;
+  document.getElementById('calCount').textContent = count===0 ? 'No sessions logged this month yet.' :
+    `💪 ${count} gym day${count>1?'s':''} this month`;
+}
+document.getElementById('calPrev').addEventListener('click', ()=>{
+  calMonth--; if(calMonth<0){calMonth=11; calYear--;} renderCalendar();
+});
+document.getElementById('calNext').addEventListener('click', ()=>{
+  calMonth++; if(calMonth>11){calMonth=0; calYear++;} renderCalendar();
+});
+
 function renderHistory(){
+  renderCalendar();
   populateHistMachineSelect();
   drawChart();
   const wrap = document.getElementById('histList');
@@ -330,12 +452,15 @@ function renderHistory(){
       </div>`;
     }
     return `<div class="card"><div class="entry">
-    <div><b>${e.machine}</b> <span class="pill ${e.category==='Purple Machines'?'purple':e.category==='Yellow Machines'?'yellow':''}">${e.category}</span>
-    <div class="meta">${e.weight}${e.unit} × ${e.sets} sets ${e.notes?(' · '+e.notes):''}</div>
+    <div><b>${e.machine}</b> <span class="pill">${e.category}</span>
+    <div class="meta">${e.sets} sets ${e.notes?(' · '+e.notes):''}</div>
     <div class="meta">${new Date(e.date).toLocaleDateString()}</div></div>
-    <div class="row" style="width:auto;gap:6px">
-      <button class="btn ghost small" data-edit="${e.id}">Edit</button>
-      <button class="btn ghost small" data-del="${e.id}" style="color:#c0392b">Delete</button>
+    <div style="text-align:right">
+      <div class="statnum">${e.weight}<span style="font-size:14px;color:var(--dim)"> ${e.unit}</span></div>
+      <div class="row" style="width:auto;gap:6px;margin-top:6px">
+        <button class="btn ghost small" data-edit="${e.id}">Edit</button>
+        <button class="btn ghost small" data-del="${e.id}">Delete</button>
+      </div>
     </div>
   </div></div>`;
   }).join('') || '<p class="muted">No entries logged yet.</p>';
@@ -355,13 +480,14 @@ function renderHistory(){
       await updateEntry(id, {weight, sets, notes, date:newDate.toISOString()});
       editingId = null;
       renderHistory();
+      renderSummary();
     }catch(err){ alert("Couldn't save the change — permanent storage is unreachable right now."); }
   }));
   wrap.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click', async ()=>{
     const id = b.dataset.del;
     const e = entries.find(x=>x.id===id);
     if(!confirm(`Delete this entry?\n${e.machine} — ${e.weight}${e.unit} × ${e.sets} sets on ${new Date(e.date).toLocaleDateString()}`)) return;
-    try{ await deleteEntry(id); renderHistory(); }
+    try{ await deleteEntry(id); renderHistory(); renderSummary(); }
     catch(err){ alert("Couldn't delete — permanent storage is unreachable right now."); }
   }));
 }
@@ -378,8 +504,8 @@ function drawChart(){
     type:'line',
     data:{ labels: data.map(d=>new Date(d.date).toLocaleDateString()),
       datasets:[{label:'Weight ('+(data[0]?.unit||profile.unit)+')', data:data.map(d=>d.weight),
-        borderColor:'#e8734a', backgroundColor:'#e8734a33', tension:0.3, fill:true}]},
-    options:{plugins:{legend:{display:false}}, scales:{y:{beginAtZero:false}}}
+        borderColor:'#C8FF4D', backgroundColor:'#C8FF4D26', tension:0.3, fill:true, pointBackgroundColor:'#C8FF4D'}]},
+    options:{plugins:{legend:{display:false}}, scales:{y:{beginAtZero:false,ticks:{color:'#8CA09B'},grid:{color:'#2E3B3D'}},x:{ticks:{color:'#8CA09B'},grid:{color:'#2E3B3D'}}}}
   });
 }
 
@@ -428,6 +554,7 @@ async function enterApp(){
   document.getElementById('unitSelect').value = profile.unit || 'lbs';
   entries = await loadEntries();
   populateCatSelect();
+  renderSummary();
   switchTab('log');
 }
 
@@ -455,6 +582,7 @@ async function saveEntry(){
       date: new Date().toISOString()
     };
     await addEntry(entry);
+    renderSummary();
     msg.textContent = '✅ Saved permanently!';
     setTimeout(()=>msg.textContent='', 1500);
   }catch(err){
