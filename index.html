@@ -96,21 +96,24 @@ canvas{max-width:100%}
 <!-- LOGIN -->
 <div id="loginScreen" class="screen center" style="display:flex;flex-direction:column;justify-content:center;min-height:100vh">
   <h1 style="font-size:44px;color:var(--volt)">GAINS LOG</h1>
-  <p class="muted">Pick your profile to continue</p>
+  <p class="muted" id="authSubtitle">Log in to continue</p>
   <div class="card" style="text-align:left">
-    <label>Who's logging in?</label>
-    <div class="row" style="margin-bottom:10px">
-      <button class="btn secondary" id="pickMike">Mike</button>
-      <button class="btn secondary" id="pickBia">Bia</button>
+    <div id="nameWrap" class="hidden">
+      <label>Your name (shown in the app)</label>
+      <input id="nameInput" placeholder="e.g. Mike" autocomplete="given-name">
     </div>
-    <div id="pinArea" class="hidden">
-      <label id="pinLabel">PIN (4 digits)</label>
-      <input id="pinInput" type="tel" maxlength="4" placeholder="••••">
-      <button class="btn" id="loginBtn">Enter</button>
-      <p id="loginMsg" class="muted"></p>
+    <label>Email</label>
+    <input id="emailInput" type="email" autocomplete="email" placeholder="you@example.com">
+    <label>Password</label>
+    <input id="pwInput" type="password" autocomplete="current-password">
+    <p id="pwHint" class="muted hidden" style="font-size:12px;margin-top:-4px">Use at least 10 characters with an uppercase letter, a lowercase letter, a number and a symbol.</p>
+    <button class="btn" id="authBtn">Log in</button>
+    <p id="loginMsg" class="muted center" style="margin:10px 0 0"></p>
+    <div class="row" style="justify-content:space-between;margin-top:6px">
+      <button class="btn ghost small" id="toggleAuthBtn">Create an account</button>
+      <button class="btn ghost small" id="forgotBtn">Forgot password?</button>
     </div>
   </div>
-  <p class="muted" style="font-size:11px">This is a simple profile switch for two people, not secure authentication.</p>
 </div>
 
 <!-- NO STORAGE SCREEN -->
@@ -147,9 +150,10 @@ canvas{max-width:100%}
       <div class="row">
         <div><label>Weight</label><input id="weightInput" type="number" inputmode="decimal"></div>
         <div><label>Sets</label><input id="setsInput" type="number" inputmode="numeric"></div>
+        <div><label>Reps</label><input id="repsInput" type="number" inputmode="numeric"></div>
       </div>
       <label>Notes</label>
-      <textarea id="notesInput" rows="2" placeholder="How it felt, reps, etc."></textarea>
+      <textarea id="notesInput" rows="2" placeholder="How it felt, etc."></textarea>
       <button class="btn" id="saveEntryBtn">Save entry</button>
       <p id="saveMsg" class="muted center"></p>
     </div>
@@ -204,6 +208,10 @@ import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc,
   collection, query, orderBy, limit, getDocs
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import {
+  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  signOut, onAuthStateChanged, sendPasswordResetEmail
+} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAaYR7dbxyDQ501otsh3ERPXxeW7_3ijsU",
@@ -214,13 +222,14 @@ const firebaseConfig = {
   appId: "1:756206287492:web:d4fb7b70673b4e1d3da0d1"
 };
 
-let fsdb = null;
+let fsdb = null, auth = null;
 try{
   if(!firebaseConfig.apiKey.includes("PASTE_YOUR")){
     const app = initializeApp(firebaseConfig);
     fsdb = getFirestore(app);
+    auth = getAuth(app);
   }
-}catch(e){ fsdb = null; }
+}catch(e){ fsdb = null; auth = null; }
 
 const CATEGORIES = {
   "Legs": ["Leg Press","Leg Extension","Seated Leg Curl","Lying Leg Curl","Standing Calf Raise","Seated Calf Raise",
@@ -242,8 +251,8 @@ const CATEGORIES = {
     "TRX / Suspension Trainer","Sled Push/Pull"]
 };
 
-let profile = null; // {name, pin, unit, favorites:[], customMachines:{cat:[names]}}
-let entries = []; // {id,user,category,machine,weight,unit,sets,notes,date}
+let profile = null; // {uid, name, unit, favorites:[], customMachines:{cat:[names]}}
+let entries = []; // {id,user,category,machine,weight,unit,sets,reps,notes,date}
 let chartObj = null;
 
 // This app stores data ONLY in Firebase Firestore (a permanent, shared
@@ -252,15 +261,15 @@ let chartObj = null;
 // the app refuses to run rather than keeping records that could be lost
 // or left un-synced on one device.
 async function initCapability(){
-  return !!fsdb;
+  return !!fsdb && !!auth;
 }
 
-async function loadProfile(name){
-  const snap = await getDoc(doc(fsdb,"profiles",name));
+async function loadProfile(uid){
+  const snap = await getDoc(doc(fsdb,"profiles",uid));
   return snap.exists() ? snap.data() : null;
 }
 async function saveProfile(p){
-  await setDoc(doc(fsdb,"profiles",p.name), p);
+  await setDoc(doc(fsdb,"profiles",p.uid), p);
 }
 async function loadEntries(){
   const q = query(collection(fsdb,"entries"), orderBy("date","desc"), limit(1000));
@@ -339,6 +348,7 @@ function prefillLast(){
   const last = entries.find(e=>e.user===profile.name && e.category===cat && e.machine===machine);
   document.getElementById('weightInput').value = last? last.weight : '';
   document.getElementById('setsInput').value = last? last.sets : '';
+  document.getElementById('repsInput').value = last && last.reps ? last.reps : '';
   document.getElementById('notesInput').value = last? last.notes : '';
 }
 
@@ -357,7 +367,7 @@ function renderSummary(){
     if(!byCat[cat]) return;
     html += `<div class="summaryCatLabel">${cat}</div>`;
     byCat[cat].sort((a,b)=>a.machine.localeCompare(b.machine)).forEach(e=>{
-      html += `<div class="summaryRow"><span style="font-size:13px">${e.machine}</span>
+      html += `<div class="summaryRow"><span style="font-size:13px">${e.machine}<span class="muted" style="font-size:11px">${e.reps?' · '+e.sets+'×'+e.reps:''}</span></span>
         <span class="statnum" style="font-size:17px">${e.weight}<span style="font-size:10px;color:var(--dim)"> ${e.unit}</span></span></div>`;
     });
   });
@@ -373,7 +383,7 @@ function renderFavorites(){
     const last = entries.find(e=>e.category===cat && e.machine===machine);
     return `<div class="card">
       <div class="entry">
-        <div><b>${machine}</b><div class="meta">${cat}${last?` · last ${last.weight}${last.unit} × ${last.sets} sets`:''}</div></div>
+        <div><b>${machine}</b><div class="meta">${cat}${last?` · last ${last.weight}${last.unit} × ${last.sets} sets${last.reps?' × '+last.reps+' reps':''}`:''}</div></div>
         <button class="btn small" data-quicklog="${cat}||${machine}">Log</button>
       </div></div>`;
   }).join('');
@@ -445,7 +455,8 @@ function renderHistory(){
     if(editingId===e.id){
       return `<div class="card">
         <label>Weight (${e.unit})</label><input type="number" id="edW" value="${e.weight}">
-        <label>Sets</label><input type="number" id="edS" value="${e.sets}">
+        <div class="row"><div><label>Sets</label><input type="number" id="edS" value="${e.sets}"></div>
+        <div><label>Reps</label><input type="number" id="edR" value="${e.reps||''}"></div></div>
         <label>Date</label><input type="date" id="edD" value="${new Date(e.date).toISOString().slice(0,10)}">
         <label>Notes</label><textarea id="edN" rows="2">${e.notes||''}</textarea>
         <div class="row"><button class="btn small" data-save="${e.id}">Save</button><button class="btn ghost small" data-cancel="1">Cancel</button></div>
@@ -453,7 +464,7 @@ function renderHistory(){
     }
     return `<div class="card"><div class="entry">
     <div><b>${e.machine}</b> <span class="pill">${e.category}</span>
-    <div class="meta">${e.sets} sets ${e.notes?(' · '+e.notes):''}</div>
+    <div class="meta">${e.sets} sets${e.reps?' × '+e.reps+' reps':''} ${e.notes?(' · '+e.notes):''}</div>
     <div class="meta">${new Date(e.date).toLocaleDateString()}</div></div>
     <div style="text-align:right">
       <div class="statnum">${e.weight}<span style="font-size:14px;color:var(--dim)"> ${e.unit}</span></div>
@@ -471,13 +482,14 @@ function renderHistory(){
     const id = b.dataset.save;
     const weight = parseFloat(document.getElementById('edW').value);
     const sets = parseInt(document.getElementById('edS').value);
+    const reps = parseInt(document.getElementById('edR').value) || null;
     const dateStr = document.getElementById('edD').value;
     const notes = document.getElementById('edN').value.trim();
     if(!weight || !sets || !dateStr) return;
     const orig = entries.find(x=>x.id===id);
     const newDate = new Date(dateStr+"T"+new Date(orig.date).toISOString().slice(11));
     try{
-      await updateEntry(id, {weight, sets, notes, date:newDate.toISOString()});
+      await updateEntry(id, {weight, sets, reps, notes, date:newDate.toISOString()});
       editingId = null;
       renderHistory();
       renderSummary();
@@ -486,7 +498,7 @@ function renderHistory(){
   wrap.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click', async ()=>{
     const id = b.dataset.del;
     const e = entries.find(x=>x.id===id);
-    if(!confirm(`Delete this entry?\n${e.machine} — ${e.weight}${e.unit} × ${e.sets} sets on ${new Date(e.date).toLocaleDateString()}`)) return;
+    if(!confirm(`Delete this entry?\n${e.machine} — ${e.weight}${e.unit} × ${e.sets} sets${e.reps?' × '+e.reps+' reps':''} on ${new Date(e.date).toLocaleDateString()}`)) return;
     try{ await deleteEntry(id); renderHistory(); renderSummary(); }
     catch(err){ alert("Couldn't delete — permanent storage is unreachable right now."); }
   }));
@@ -518,33 +530,101 @@ function switchTab(name){
   if(name==='hist') renderHistory();
 }
 
-function setupLogin(){
-  let chosen = null;
-  function choose(name){
-    chosen = name;
-    document.getElementById('pinArea').classList.remove('hidden');
-    document.getElementById('pinLabel').textContent = "PIN for "+name;
+let signupMode = false, signingUp = false;
+
+function pwProblem(pw){
+  if(pw.length<10) return 'Password needs at least 10 characters.';
+  if(!/[a-z]/.test(pw)) return 'Add a lowercase letter.';
+  if(!/[A-Z]/.test(pw)) return 'Add an uppercase letter.';
+  if(!/[0-9]/.test(pw)) return 'Add a number.';
+  if(!/[^A-Za-z0-9]/.test(pw)) return 'Add a symbol (like ! ? # $).';
+  return null;
+}
+function authError(err){
+  switch(err && err.code){
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found': return 'Wrong email or password.';
+    case 'auth/email-already-in-use': return 'That email already has an account. Try logging in.';
+    case 'auth/invalid-email': return 'That email address does not look right.';
+    case 'auth/weak-password': return 'Choose a stronger password.';
+    case 'auth/too-many-requests': return 'Too many attempts. Wait a few minutes and try again.';
+    case 'auth/operation-not-allowed': return 'Email/Password sign-in is not turned on in Firebase yet (Authentication → Sign-in method).';
+    case 'auth/network-request-failed': return 'Network problem. Check your connection and try again.';
+    default: return "Couldn't complete that. Please try again.";
   }
-  document.getElementById('pickMike').onclick = ()=>choose('Mike');
-  document.getElementById('pickBia').onclick = ()=>choose('Bia');
-  document.getElementById('loginBtn').onclick = async ()=>{
-    const pin = document.getElementById('pinInput').value.trim();
-    if(pin.length<4){ document.getElementById('loginMsg').textContent='Enter a 4-digit PIN.'; return; }
-    document.getElementById('loginMsg').textContent = 'Checking…';
+}
+function setSignupMode(on){
+  signupMode = on;
+  document.getElementById('nameWrap').classList.toggle('hidden', !on);
+  document.getElementById('pwHint').classList.toggle('hidden', !on);
+  document.getElementById('authBtn').textContent = on ? 'Create account' : 'Log in';
+  document.getElementById('toggleAuthBtn').textContent = on ? 'I already have an account' : 'Create an account';
+  document.getElementById('authSubtitle').textContent = on ? 'Create your account' : 'Log in to continue';
+  document.getElementById('pwInput').autocomplete = on ? 'new-password' : 'current-password';
+  document.getElementById('loginMsg').textContent = '';
+}
+
+function setupLogin(){
+  const msg = document.getElementById('loginMsg');
+  document.getElementById('toggleAuthBtn').onclick = ()=>setSignupMode(!signupMode);
+  document.getElementById('forgotBtn').onclick = async ()=>{
+    const email = document.getElementById('emailInput').value.trim();
+    if(!email){ msg.textContent = 'Type your email above first, then tap "Forgot password?".'; return; }
+    try{ await sendPasswordResetEmail(auth, email); msg.textContent = 'If that email has an account, a reset link is on its way.'; }
+    catch(err){ msg.textContent = authError(err); }
+  };
+  document.getElementById('authBtn').onclick = async ()=>{
+    const email = document.getElementById('emailInput').value.trim();
+    const pw = document.getElementById('pwInput').value;
+    if(!email || !pw){ msg.textContent = 'Enter your email and password.'; return; }
     try{
-      let p = await loadProfile(chosen);
+      if(signupMode){
+        const name = document.getElementById('nameInput').value.trim();
+        if(!name){ msg.textContent = 'Enter your name.'; return; }
+        const problem = pwProblem(pw);
+        if(problem){ msg.textContent = problem; return; }
+        msg.textContent = 'Creating account…';
+        signingUp = true;
+        const cred = await createUserWithEmailAndPassword(auth, email, pw);
+        profile = {uid:cred.user.uid, name, unit:'lbs', favorites:[], customMachines:{}};
+        await saveProfile(profile);
+        signingUp = false;
+        document.getElementById('pwInput').value = '';
+        await enterApp();
+      } else {
+        msg.textContent = 'Logging in…';
+        await signInWithEmailAndPassword(auth, email, pw);
+        document.getElementById('pwInput').value = '';
+        // onAuthStateChanged takes it from here
+      }
+    }catch(err){
+      signingUp = false;
+      msg.textContent = authError(err);
+    }
+  };
+  document.getElementById('pwInput').addEventListener('keydown', e=>{ if(e.key==='Enter') document.getElementById('authBtn').click(); });
+
+  onAuthStateChanged(auth, async (user)=>{
+    if(signingUp) return;
+    if(!user){
+      profile = null;
+      document.getElementById('app').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+      return;
+    }
+    try{
+      let p = await loadProfile(user.uid);
       if(!p){
-        p = {name:chosen, pin, unit:'lbs', favorites:[], customMachines:{}};
+        p = {uid:user.uid, name:(user.email||'Me').split('@')[0], unit:'lbs', favorites:[], customMachines:{}};
         await saveProfile(p);
-      } else if(p.pin !== pin){
-        document.getElementById('loginMsg').textContent = 'Wrong PIN.'; return;
       }
       profile = p;
       await enterApp();
     }catch(err){
-      document.getElementById('loginMsg').textContent = "Couldn't reach permanent storage. Please try again.";
+      msg.textContent = "Couldn't reach permanent storage. Please try again.";
     }
-  };
+  });
 }
 
 async function enterApp(){
@@ -573,12 +653,13 @@ async function saveEntry(){
     }
     const weight = parseFloat(document.getElementById('weightInput').value);
     const sets = parseInt(document.getElementById('setsInput').value);
-    if(!weight || !sets){ msg.textContent='Add a weight and number of sets.'; return; }
+    const reps = parseInt(document.getElementById('repsInput').value);
+    if(!weight || !sets || !reps){ msg.textContent='Add a weight, sets and reps.'; return; }
     const entry = {
       id: 'e_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),
       user: profile.name, category: cat, machine, weight,
       unit: document.getElementById('unitSelect').value,
-      sets, notes: document.getElementById('notesInput').value.trim(),
+      sets, reps, notes: document.getElementById('notesInput').value.trim(),
       date: new Date().toISOString()
     };
     await addEntry(entry);
@@ -598,10 +679,8 @@ document.getElementById('unitSelect').addEventListener('change', async (e)=>{
   try{ await saveProfile(profile); }
   catch(err){ profile.unit = prev; e.target.value = prev; alert("Couldn't save that — permanent storage is unreachable right now."); }
 });
-document.getElementById('logoutBtn').addEventListener('click', ()=>{
-  profile=null; document.getElementById('app').classList.add('hidden');
-  document.getElementById('loginScreen').classList.remove('hidden');
-  document.getElementById('pinInput').value=''; document.getElementById('pinArea').classList.add('hidden');
+document.getElementById('logoutBtn').addEventListener('click', async ()=>{
+  try{ await signOut(auth); }catch(e){}
 });
 document.querySelectorAll('.tabbtn').forEach(b=>b.addEventListener('click', ()=>switchTab(b.dataset.tab)));
 
@@ -611,7 +690,7 @@ document.getElementById('histMachineSelect').addEventListener('change', drawChar
 
 (async function init(){
   const ok = await initCapability();
-  if(!ok){
+  if(!ok || !auth){
     document.getElementById('loginScreen').classList.add('hidden');
     document.getElementById('noDbScreen').classList.remove('hidden');
     return;
